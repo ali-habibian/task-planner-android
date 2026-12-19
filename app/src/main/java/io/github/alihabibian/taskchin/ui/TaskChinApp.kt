@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -1111,12 +1110,12 @@ private fun CalendarPickerDialog(
 private fun moveMonth(month: CalendarMonth, delta: Int, isPersian: Boolean): CalendarMonth = if (isPersian) {
     JalaliDate(month.year, month.month, 1).plusMonths(delta).let { CalendarMonth(it.year, it.month) }
 } else {
-    YearMonth.of(month.year, month.month).plusMonths(delta).let { CalendarMonth(it.year, it.monthValue) }
+    YearMonth.of(month.year, month.month).plusMonths(delta.toLong()).let { CalendarMonth(it.year, it.monthValue) }
 }
 
 private fun formatDate(date: LocalDate, language: String): String = if (language == "fa") {
     JalaliDate.fromGregorian(date).let {
-        "${it.year.toLocalizedDigits(true)}/${it.month.toString().padStart(2, '0').toLocalizedDigits(true)}/${it.day.toString().padStart(2, '0').toLocalizedDigits(true)}"
+        "${it.year.toLocalizedDigits(true)}/${it.month.toString().padStart(2, '0').mapDigitsToPersian()}/${it.day.toString().padStart(2, '0').mapDigitsToPersian()}"
     }
 } else {
     date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US))

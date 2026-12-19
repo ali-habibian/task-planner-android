@@ -75,4 +75,8 @@
     <string-array name="calendar_weekdays">
         <item>M</item><item>T</item><item>W</item><item>T</item><item>F</item><item>S</item><item>S</item>
     </string-array>
+    <string-array name="calendar_months">
+        <item>Farvardin</item><item>Ordibehesht</item><item>Khordad</item><item>Tir</item><item>Mordad</item><item>Shahrivar</item>
+        <item>Mehr</item><item>Aban</item><item>Azar</item><item>Dey</item><item>Bahman</item><item>Esfand</item>
+    </string-array>
 </resources>
