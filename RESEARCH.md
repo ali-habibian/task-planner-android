@@ -48,3 +48,15 @@
 - **مرحله بعد:** نمای تقویم هفتگی/ماهانه، ویجت، جست‌وجو و برچسب.
 - **بیرون از نسخه اول:** حساب کاربری و همگام‌سازی، همکاری چندنفره، همگام‌سازی Google Calendar، فایل پیوست، یادآور مکانی، تحلیل بهره‌وری یا قابلیت‌های هوش مصنوعی.
 - تصمیم کاربر برای نسخه اول: UI فارسی از تقویم شمسی و ارقام فارسی استفاده کند و UI انگلیسی از تقویم میلادی و ارقام لاتین. راهکار فنی تبدیل تاریخ پیش از طراحی انتخابگر بررسی شود.
+
+## غربال نام محصول
+
+نام انتخابی کاربر **TaskChin** با عنوان فارسی **«تسک‌چین: برنامه‌ریز روزانه»** است. در فارسی، «چین» بازی زبانی با چیدن و مرتب‌سازی تسک‌هاست. جست‌وجوی املای دقیق TaskChin و «تسک‌چین» در وب و نتایج نمایه‌شدهٔ Google Play، کافه‌بازار، مایکت و App Store اپ مدیریت کار دقیقی با همین نام نشان نداد. جست‌وجو یک صفحهٔ LinkedIn با نام TASKCHIN و یک اپ نزدیک‌نام TaskChain در App Store نشان داد؛ بنابراین این بررسی فقط غربال اولیهٔ نام است و استعلام علامت تجاری یا تضمین یکتایی جهانی نیست.
+
+- [جست‌وجوی دقیق TaskChin در وب](https://www.google.com/search?q=%22TaskChin%22)
+- [نتایج نمایه‌شدهٔ TaskChin در Google Play](https://www.google.com/search?q=site%3Aplay.google.com%2Fstore%2Fapps+%22TaskChin%22)
+- [نتایج نمایه‌شدهٔ «تسک‌چین» در کافه‌بازار](https://www.google.com/search?q=site%3Acafebazaar.ir%2Fapp+%22%D8%AA%D8%B3%DA%A9%E2%80%8C%DA%86%DB%8C%D9%86%22)
+- [نتایج نمایه‌شدهٔ «تسک‌چین» در مایکت](https://www.google.com/search?q=site%3Amyket.ir%2Fapp+%22%D8%AA%D8%B3%DA%A9%E2%80%8C%DA%86%DB%8C%D9%86%22)
+- [جست‌وجوی TaskChin در App Store](https://apps.apple.com/us/search?term=TaskChin)
+- [صفحهٔ LinkedIn با نام TASKCHIN](https://www.linkedin.com/showcase/taskchin/)
+- [اپ نزدیک‌نام TaskChain در App Store](https://apps.apple.com/us/app/task-chain/id6752388763)
