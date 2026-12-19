@@ -5,6 +5,12 @@
     <string name="unscheduled">بدون زمان‌بندی</string>
     <string name="lists">فهرست‌ها</string>
     <string name="settings">تنظیمات</string>
+    <string name="search">جست‌وجو</string>
+    <string name="search_placeholder">جست‌وجوی عنوان کار یا نام فهرست</string>
+    <string name="search_hint">عنوان کار را پیدا کنید یا با نام فهرست آن را باز کنید.</string>
+    <string name="no_search_results">کار یا فهرستی پیدا نشد</string>
+    <string name="clear_search">پاک‌کردن جست‌وجو</string>
+    <string name="tasks">کارها</string>
     <string name="add_task">کار جدید</string>
     <string name="edit_task">ویرایش کار</string>
     <string name="task_title">عنوان کار</string>

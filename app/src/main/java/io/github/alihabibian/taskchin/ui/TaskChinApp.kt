@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.StringRes
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -39,11 +40,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.AlertDialog
@@ -153,6 +156,13 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
     var taskToDelete by remember { mutableStateOf<TaskEntity?>(null) }
     var listToDelete by remember { mutableStateOf<TaskListEntity?>(null) }
     var pendingReminderDraft by remember { mutableStateOf<TaskEditorDraft?>(null) }
+    var isSearching by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+
+    BackHandler(enabled = isSearching) {
+        isSearching = false
+        searchQuery = ""
+    }
 
     fun finishTaskSave(draft: TaskEditorDraft, remindersAllowed: Boolean, messageId: Int? = null) {
         viewModel.saveTask(
@@ -314,48 +324,73 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
         destination == PlannerDestination.Lists && selectedList != null -> selectedList.name
         else -> strings.get(destination.label)
     }
-    val showAddButton = destination != PlannerDestination.Settings &&
-        (destination != PlannerDestination.Lists || selectedList != null)
+    val showAddButton = isSearching || (
+        destination != PlannerDestination.Settings &&
+            (destination != PlannerDestination.Lists || selectedList != null)
+        )
 
     CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
-                    title = { Text(screenTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    title = {
+                        Text(
+                            if (isSearching) strings.get(R.string.search) else screenTitle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     navigationIcon = {
-                        if (destination == PlannerDestination.Lists && selectedList != null) {
+                        if (isSearching) {
+                            IconButton(onClick = {
+                                isSearching = false
+                                searchQuery = ""
+                            }) {
+                                Icon(Icons.Default.Close, contentDescription = strings.get(R.string.close))
+                            }
+                        } else if (destination == PlannerDestination.Lists && selectedList != null) {
                             IconButton(onClick = { selectedListId = null }) {
                                 Icon(Icons.Default.ArrowBack, contentDescription = strings.get(R.string.close))
                             }
                         }
                     },
                     actions = {
-                        if (destination == PlannerDestination.Lists && selectedListId == null) {
-                            IconButton(onClick = { listToEdit = null; showListDialog = true }) {
-                                Icon(Icons.Default.Add, contentDescription = strings.get(R.string.new_list))
+                        if (!isSearching) {
+                            if (destination == PlannerDestination.Lists && selectedListId == null) {
+                                IconButton(onClick = { listToEdit = null; showListDialog = true }) {
+                                    Icon(Icons.Default.Add, contentDescription = strings.get(R.string.new_list))
+                                }
+                            }
+                            IconButton(onClick = {
+                                searchQuery = ""
+                                isSearching = true
+                            }) {
+                                Icon(Icons.Default.Search, contentDescription = strings.get(R.string.search))
                             }
                         }
                     },
                 )
             },
             bottomBar = {
-                NavigationBar {
-                    PlannerDestination.entries.forEach { item ->
-                        NavigationBarItem(
-                            selected = destination == item,
-                            onClick = {
-                                destination = item
-                                if (item != PlannerDestination.Lists) selectedListId = null
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = item.icon(),
-                                    contentDescription = strings.get(item.label),
-                                )
-                            },
-                            label = { Text(strings.get(item.label), maxLines = 1) },
-                        )
+                if (!isSearching) {
+                    NavigationBar {
+                        PlannerDestination.entries.forEach { item ->
+                            NavigationBarItem(
+                                selected = destination == item,
+                                onClick = {
+                                    destination = item
+                                    if (item != PlannerDestination.Lists) selectedListId = null
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = item.icon(),
+                                        contentDescription = strings.get(item.label),
+                                    )
+                                },
+                                label = { Text(strings.get(item.label), maxLines = 1) },
+                            )
+                        }
                     }
                 }
             },
@@ -370,53 +405,75 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
                 }
             },
         ) { innerPadding ->
-            when (destination) {
-                PlannerDestination.Today,
-                PlannerDestination.Upcoming,
-                PlannerDestination.Unscheduled,
-                -> TaskFeedScreen(
-                    destination = destination,
+            if (isSearching) {
+                SearchResultsScreen(
+                    query = searchQuery,
                     tasks = state.tasks,
+                    lists = state.lists,
                     language = language,
                     strings = strings,
                     contentPadding = innerPadding,
+                    onQueryChange = { searchQuery = it },
+                    onClearQuery = { searchQuery = "" },
+                    onOpenList = { list ->
+                        destination = PlannerDestination.Lists
+                        selectedListId = list.id
+                        isSearching = false
+                        searchQuery = ""
+                    },
                     onToggle = viewModel::toggleCompleted,
                     onEdit = { task -> editorTask = task; showEditor = true },
                     onDelete = { task -> taskToDelete = task },
                 )
+            } else {
+                when (destination) {
+                    PlannerDestination.Today,
+                    PlannerDestination.Upcoming,
+                    PlannerDestination.Unscheduled,
+                    -> TaskFeedScreen(
+                        destination = destination,
+                        tasks = state.tasks,
+                        language = language,
+                        strings = strings,
+                        contentPadding = innerPadding,
+                        onToggle = viewModel::toggleCompleted,
+                        onEdit = { task -> editorTask = task; showEditor = true },
+                        onDelete = { task -> taskToDelete = task },
+                    )
 
-                PlannerDestination.Lists -> {
-                    if (selectedList == null) {
-                        ListsScreen(
-                            lists = state.lists,
-                            tasks = state.tasks,
-                            language = language,
-                            strings = strings,
-                            contentPadding = innerPadding,
-                            onOpenList = { selectedListId = it.id },
-                            onEdit = { list -> listToEdit = list; showListDialog = true },
-                            onDelete = { listToDelete = it },
-                        )
-                    } else {
-                        TaskFeedScreen(
-                            destination = PlannerDestination.Lists,
-                            tasks = state.tasks.filter { it.listId == selectedList.id },
-                            language = language,
-                            strings = strings,
-                            contentPadding = innerPadding,
-                            onToggle = viewModel::toggleCompleted,
-                            onEdit = { task -> editorTask = task; showEditor = true },
-                            onDelete = { task -> taskToDelete = task },
-                        )
+                    PlannerDestination.Lists -> {
+                        if (selectedList == null) {
+                            ListsScreen(
+                                lists = state.lists,
+                                tasks = state.tasks,
+                                language = language,
+                                strings = strings,
+                                contentPadding = innerPadding,
+                                onOpenList = { selectedListId = it.id },
+                                onEdit = { list -> listToEdit = list; showListDialog = true },
+                                onDelete = { listToDelete = it },
+                            )
+                        } else {
+                            TaskFeedScreen(
+                                destination = PlannerDestination.Lists,
+                                tasks = state.tasks.filter { it.listId == selectedList.id },
+                                language = language,
+                                strings = strings,
+                                contentPadding = innerPadding,
+                                onToggle = viewModel::toggleCompleted,
+                                onEdit = { task -> editorTask = task; showEditor = true },
+                                onDelete = { task -> taskToDelete = task },
+                            )
+                        }
                     }
-                }
 
-                PlannerDestination.Settings -> SettingsScreen(
-                    languagePreference = state.language,
-                    strings = strings,
-                    contentPadding = innerPadding,
-                    onLanguageSelected = viewModel::setLanguage,
-                )
+                    PlannerDestination.Settings -> SettingsScreen(
+                        languagePreference = state.language,
+                        strings = strings,
+                        contentPadding = innerPadding,
+                        onLanguageSelected = viewModel::setLanguage,
+                    )
+                }
             }
         }
     }
@@ -476,6 +533,137 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
                 TextButton(onClick = { listToDelete = null }) { Text(strings.get(R.string.cancel)) }
             },
         )
+    }
+}
+
+@Composable
+private fun SearchResultsScreen(
+    query: String,
+    tasks: List<TaskEntity>,
+    lists: List<TaskListEntity>,
+    language: String,
+    strings: AppStrings,
+    contentPadding: PaddingValues,
+    onQueryChange: (String) -> Unit,
+    onClearQuery: () -> Unit,
+    onOpenList: (TaskListEntity) -> Unit,
+    onToggle: (TaskEntity) -> Unit,
+    onEdit: (TaskEntity) -> Unit,
+    onDelete: (TaskEntity) -> Unit,
+) {
+    val normalizedQuery = query.trim()
+    val inboxName = strings.get(R.string.inbox)
+    val matchingLists = if (normalizedQuery.isBlank()) {
+        emptyList()
+    } else {
+        lists.filter { list ->
+            val name = if (list.id == TaskListEntity.INBOX_ID) inboxName else list.name
+            name.contains(normalizedQuery, ignoreCase = true)
+        }
+    }
+    val matchingTasks = if (normalizedQuery.isBlank()) {
+        emptyList()
+    } else {
+        tasks.filter { task ->
+            task.parentId == null && task.title.contains(normalizedQuery, ignoreCase = true)
+        }
+    }
+    val listNames = lists.associate { list ->
+        list.id to if (list.id == TaskListEntity.INBOX_ID) inboxName else list.name
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(contentPadding)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            placeholder = { Text(strings.get(R.string.search_placeholder)) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = onClearQuery) {
+                        Icon(Icons.Default.Close, contentDescription = strings.get(R.string.clear_search))
+                    }
+                }
+            },
+            singleLine = true,
+        )
+
+        when {
+            normalizedQuery.isBlank() -> Box(
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    strings.get(R.string.search_hint),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
+
+            matchingLists.isEmpty() && matchingTasks.isEmpty() -> Box(
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    strings.get(R.string.no_search_results),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
+
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (matchingLists.isNotEmpty()) {
+                    item(key = "matching-lists-header") {
+                        SectionHeader(strings.get(R.string.lists))
+                    }
+                    items(matchingLists, key = { "list-" + it.id }) { list ->
+                        val name = if (list.id == TaskListEntity.INBOX_ID) inboxName else list.name
+                        val count = tasks.count {
+                            it.listId == list.id && !it.completed && it.parentId == null
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenList(list) },
+                            shape = RoundedCornerShape(18.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    Icons.Default.FolderOpen,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                                Text(name, modifier = Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
+                                Text(count.toLocalizedDigits(language == "fa"), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+                if (matchingTasks.isNotEmpty()) {
+                    item(key = "matching-tasks-header") {
+                        SectionHeader(strings.get(R.string.tasks))
+                    }
+                    items(matchingTasks, key = { "task-" + it.id }) { task ->
+                        TaskRow(
+                            task = task,
+                            subtasks = tasks.filter { it.parentId == task.id },
+                            language = language,
+                            strings = strings,
+                            onToggle = onToggle,
+                            onEdit = onEdit,
+                            onDelete = onDelete,
+                            listName = listNames[task.listId],
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -592,6 +780,7 @@ private fun TaskRow(
     onToggle: (TaskEntity) -> Unit,
     onEdit: (TaskEntity) -> Unit,
     onDelete: (TaskEntity) -> Unit,
+    listName: String? = null,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { onEdit(task) },
@@ -610,6 +799,9 @@ private fun TaskRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (!listName.isNullOrBlank()) {
+                    Text(listName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                }
                 if (task.notes.isNotBlank()) {
                     Text(task.notes, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
