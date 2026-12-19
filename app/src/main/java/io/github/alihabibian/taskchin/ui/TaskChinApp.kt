@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -98,6 +100,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -107,6 +110,7 @@ import io.github.alihabibian.taskchin.R
 import io.github.alihabibian.taskchin.data.TaskEntity
 import io.github.alihabibian.taskchin.data.TaskListEntity
 import io.github.alihabibian.taskchin.domain.JalaliDate
+import io.github.alihabibian.taskchin.domain.QuickTaskParser
 import io.github.alihabibian.taskchin.domain.TaskRecurrence
 import io.github.alihabibian.taskchin.domain.toPersianDigits
 import io.github.alihabibian.taskchin.notification.ReminderScheduler
@@ -324,6 +328,22 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
         }
     }
 
+    fun saveQuickTask(title: String, listId: String, dueDate: LocalDate?, dueTime: LocalTime?) {
+        viewModel.saveTask(
+            existing = null,
+            title = title,
+            notes = "",
+            listId = listId,
+            dueDate = dueDate,
+            dueTime = dueTime,
+            priority = TaskEntity.PRIORITY_NORMAL,
+            recurrence = null,
+            reminderEnabled = false,
+            subtasks = emptyList(),
+        )
+        coroutineScope.launch { snackbarHostState.showSnackbar(strings.get(R.string.quick_capture_saved)) }
+    }
+
     val selectedList = state.lists.firstOrNull { it.id == selectedListId }
     val screenTitle = when {
         destination == PlannerDestination.Lists && selectedList != null -> selectedList.name
@@ -449,9 +469,11 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
                     -> TaskFeedScreen(
                         destination = destination,
                         tasks = state.tasks,
+                        lists = state.lists,
                         language = language,
                         strings = strings,
                         contentPadding = innerPadding,
+                        onQuickSave = ::saveQuickTask,
                         onToggle = viewModel::toggleCompleted,
                         onEdit = { task -> editorTask = task; showEditor = true },
                         onDelete = { task -> taskToDelete = task },
@@ -473,9 +495,11 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
                             TaskFeedScreen(
                                 destination = PlannerDestination.Lists,
                                 tasks = state.tasks.filter { it.listId == selectedList.id },
+                                lists = state.lists,
                                 language = language,
                                 strings = strings,
                                 contentPadding = innerPadding,
+                                onQuickSave = ::saveQuickTask,
                                 onToggle = viewModel::toggleCompleted,
                                 onEdit = { task -> editorTask = task; showEditor = true },
                                 onDelete = { task -> taskToDelete = task },
@@ -706,9 +730,11 @@ private fun PlannerDestination.icon() = when (this) {
 private fun TaskFeedScreen(
     destination: PlannerDestination,
     tasks: List<TaskEntity>,
+    lists: List<TaskListEntity>,
     language: String,
     strings: AppStrings,
     contentPadding: PaddingValues,
+    onQuickSave: (String, String, LocalDate?, LocalTime?) -> Unit,
     onToggle: (TaskEntity) -> Unit,
     onEdit: (TaskEntity) -> Unit,
     onDelete: (TaskEntity) -> Unit,
@@ -767,6 +793,14 @@ private fun TaskFeedScreen(
                     strings = strings,
                 )
             }
+            item(key = "quick-capture") {
+                QuickCaptureCard(
+                    lists = lists,
+                    language = language,
+                    strings = strings,
+                    onSave = onQuickSave,
+                )
+            }
             if (overdue.isNotEmpty()) {
                 item(key = "overdue-header") {
                     SectionHeader(strings.get(R.string.backlog))
@@ -799,6 +833,170 @@ private fun TaskFeedScreen(
         } else {
             items(visible, key = { it.id }) {
                 TaskRow(it, tasks.filter { child -> child.parentId == it.id }, language, strings, onToggle, onEdit, onDelete)
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickCaptureCard(
+    lists: List<TaskListEntity>,
+    language: String,
+    strings: AppStrings,
+    onSave: (String, String, LocalDate?, LocalTime?) -> Unit,
+) {
+    val today = LocalDate.now()
+    var title by rememberSaveable { mutableStateOf("") }
+    var selectedListId by rememberSaveable { mutableStateOf(TaskListEntity.INBOX_ID) }
+    var dateOverride by rememberSaveable { mutableStateOf<String?>(null) }
+    var listMenuExpanded by remember { mutableStateOf(false) }
+    val parsed = remember(title, today) { QuickTaskParser.parse(title, today) }
+    val parsedTitle = parsed?.title ?: title.trim()
+    val dueDate = when (dateOverride) {
+        "today" -> today
+        "tomorrow" -> today.plusDays(1)
+        "none" -> null
+        else -> if (parsed?.hasDateToken == true) parsed.dueDate else today
+    }
+    val dueTime = parsed?.dueTime?.takeIf { dueDate != null }
+    val selectedList = lists.firstOrNull { it.id == selectedListId }
+    val effectiveListId = selectedList?.id ?: TaskListEntity.INBOX_ID
+    val listName = if (effectiveListId == TaskListEntity.INBOX_ID) {
+        strings.get(R.string.inbox)
+    } else {
+        selectedList?.name.orEmpty()
+    }
+    val canSave = parsedTitle.isNotBlank()
+    val selectedShortcut = when {
+        dueDate == null -> "none"
+        dueDate == today -> "today"
+        dueDate == today.plusDays(1) -> "tomorrow"
+        else -> null
+    }
+
+    val submit = {
+        if (canSave) {
+            onSave(parsedTitle, effectiveListId, dueDate, dueTime)
+            title = ""
+            dateOverride = null
+        }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    strings.get(R.string.quick_capture_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    strings.get(R.string.quick_capture_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(strings.get(R.string.quick_capture_placeholder)) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                trailingIcon = {
+                    IconButton(onClick = submit, enabled = canSave) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = strings.get(R.string.quick_capture_add),
+                            tint = if (canSave) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+            )
+
+            if (parsed != null && parsedTitle.isNotBlank()) {
+                val schedule = buildList {
+                    dueDate?.let { add(formatDate(it, language)) }
+                    dueTime?.let { add(formatTime(it, language)) }
+                    if (dueDate == null) add(strings.get(R.string.no_due_date))
+                }.joinToString(" · ")
+                Text(
+                    strings.get(R.string.quick_capture_preview, parsedTitle, schedule),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            } else if (parsed != null) {
+                Text(
+                    strings.get(R.string.quick_capture_task_required),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = selectedShortcut == "today",
+                    onClick = { dateOverride = "today" },
+                    label = { Text(strings.get(R.string.today)) },
+                )
+                FilterChip(
+                    selected = selectedShortcut == "tomorrow",
+                    onClick = { dateOverride = "tomorrow" },
+                    label = { Text(strings.get(R.string.tomorrow)) },
+                )
+                FilterChip(
+                    selected = selectedShortcut == "none",
+                    onClick = { dateOverride = "none" },
+                    label = { Text(strings.get(R.string.no_due_date)) },
+                )
+            }
+
+            Box {
+                OutlinedButton(
+                    onClick = { listMenuExpanded = true },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(
+                        listName,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(Icons.Default.MoreVert, contentDescription = strings.get(R.string.choose_task_list))
+                }
+                DropdownMenu(
+                    expanded = listMenuExpanded,
+                    onDismissRequest = { listMenuExpanded = false },
+                ) {
+                    lists.forEach { list ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    if (list.id == TaskListEntity.INBOX_ID) strings.get(R.string.inbox) else list.name,
+                                )
+                            },
+                            onClick = {
+                                selectedListId = list.id
+                                listMenuExpanded = false
+                            },
+                        )
+                    }
+                }
             }
         }
     }

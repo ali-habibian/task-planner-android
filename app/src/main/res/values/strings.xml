@@ -12,6 +12,15 @@
     <string name="clear_search">Clear search</string>
     <string name="tasks">Tasks</string>
     <string name="add_task">Add task</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="quick_capture_title">Quick add</string>
+    <string name="quick_capture_hint">Dates and times such as “tomorrow at 9am” are recognized.</string>
+    <string name="quick_capture_placeholder">Add a task…</string>
+    <string name="quick_capture_preview">Add “%1$s” for %2$s</string>
+    <string name="quick_capture_task_required">Add a task title before saving.</string>
+    <string name="quick_capture_add">Add task</string>
+    <string name="quick_capture_saved">Task added</string>
+    <string name="choose_task_list">Choose task list</string>
     <string name="edit_task">Edit task</string>
     <string name="task_title">Task title</string>
     <string name="task_title_required">Enter a title</string>

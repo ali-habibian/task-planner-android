@@ -12,6 +12,15 @@
     <string name="clear_search">پاک‌کردن جست‌وجو</string>
     <string name="tasks">کارها</string>
     <string name="add_task">کار جدید</string>
+    <string name="tomorrow">فردا</string>
+    <string name="quick_capture_title">افزودن سریع</string>
+    <string name="quick_capture_hint">تاریخ و ساعت عبارتی مثل «فردا ساعت ۹» تشخیص داده می‌شود.</string>
+    <string name="quick_capture_placeholder">مثلاً: فردا ساعت ۹ خرید نان</string>
+    <string name="quick_capture_preview">افزودن «%1$s» برای %2$s</string>
+    <string name="quick_capture_task_required">برای ذخیره، عنوان کار را وارد کنید.</string>
+    <string name="quick_capture_add">افزودن کار</string>
+    <string name="quick_capture_saved">کار اضافه شد</string>
+    <string name="choose_task_list">انتخاب فهرست کار</string>
     <string name="edit_task">ویرایش کار</string>
     <string name="task_title">عنوان کار</string>
     <string name="task_title_required">عنوان را وارد کنید</string>

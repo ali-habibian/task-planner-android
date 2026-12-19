@@ -12,6 +12,8 @@ import java.util.Locale
 class AppStrings(private val context: Context) {
     fun get(@StringRes id: Int): String = context.getString(id)
 
+    fun get(@StringRes id: Int, vararg formatArgs: Any): String = context.getString(id, *formatArgs)
+
     fun getArray(@ArrayRes id: Int): Array<String> = context.resources.getStringArray(id)
 }
 
