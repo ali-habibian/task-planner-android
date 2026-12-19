@@ -48,4 +48,31 @@
     <string name="previous_month">Previous month</string>
     <string name="next_month">Next month</string>
     <string name="select">Select</string>
+    <string name="repeat">Repeat</string>
+    <string name="no_repeat">Does not repeat</string>
+    <string name="repeat_daily">Daily</string>
+    <string name="repeat_weekly">Weekly</string>
+    <string name="repeat_monthly">Monthly</string>
+    <string name="repeat_requires_date">Choose a due date before setting a repeat pattern</string>
+    <string name="subtasks">Subtasks</string>
+    <string name="add_subtask">Add subtask</string>
+    <string name="subtask_title">Subtask title</string>
+    <string name="subtask_progress">%1$s / %2$s subtasks</string>
+    <string name="reminder">Reminder at due time</string>
+    <string name="reminder_needs_date_time">Choose a due date and time to set a reminder</string>
+    <string name="reminder_not_scheduled">Reminder not scheduled</string>
+    <string name="reminder_saved_without_notification_permission">Task saved. Allow notifications to schedule its reminder.</string>
+    <string name="reminder_saved_without_exact_alarm_permission">Task saved. Allow exact alarms in Android settings to schedule its reminder.</string>
+    <string name="reminder_time_has_passed">Task saved, but its reminder time has already passed.</string>
+    <string name="reminder_schedule_failed">Task saved, but Android could not schedule its reminder.</string>
+    <string name="reminder_channel_name">Task reminders</string>
+    <string name="reminder_default_title">Task reminder</string>
+    <string name="reminder_notification_text">It is time for this task.</string>
+    <string name="edit_list">Rename list</string>
+    <string name="rename">Rename</string>
+    <string name="time_example">09:30</string>
+    <string name="brand_name">TaskChin</string>
+    <string-array name="calendar_weekdays">
+        <item>M</item><item>T</item><item>W</item><item>T</item><item>F</item><item>S</item><item>S</item>
+    </string-array>
 </resources>

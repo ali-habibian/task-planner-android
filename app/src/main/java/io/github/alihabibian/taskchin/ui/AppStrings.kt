@@ -2,6 +2,7 @@ package io.github.alihabibian.taskchin.ui
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.annotation.ArrayRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -10,6 +11,8 @@ import java.util.Locale
 
 class AppStrings(private val context: Context) {
     fun get(@StringRes id: Int): String = context.getString(id)
+
+    fun getArray(@ArrayRes id: Int): Array<String> = context.resources.getStringArray(id)
 }
 
 @Composable

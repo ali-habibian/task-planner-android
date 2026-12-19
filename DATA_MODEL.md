@@ -16,9 +16,13 @@
 | priority | enum | low، normal، high |
 | isCompleted | boolean | وضعیت انجام |
 | completedAt | Instant nullable | زمان تکمیل برای تاریخچه ساده |
-| recurrence | enum/record nullable | none، daily، weekly یا monthly با پارامتر لازم |
+| recurrence | enum nullable | none، daily، weekly یا monthly |
+| recurrenceCalendar | enum nullable | تقویم مبنای سری (Jalali/Gregorian)؛ در تغییر زبان ثابت می‌ماند |
+| recurrenceAnchorDay | integer nullable | روز اصلی ماه برای بازگشت پس از clamp در ماه کوتاه |
 | seriesId | UUID nullable | پیوند رخدادهای یک کار تکرارشونده |
-| reminderAt | LocalDateTime nullable | زمان محلی یادآور؛ با منطقه زمانی جاری به زمان واقعی زمان‌بندی تبدیل می‌شود |
+| generatedFromId | UUID nullable | رخداد قبلی که این رخداد بعدی از آن ساخته شده؛ برای جلوگیری از تولید تکراری |
+| reminderEnabled | boolean | کاربر یادآور در زمان سررسید را خواسته است |
+| reminderScheduled | boolean | زمان‌بندی واقعی در Android موفق بوده است |
 | createdAt | Instant | زمان ایجاد |
 | updatedAt | Instant | زمان آخرین تغییر |
 
@@ -53,8 +57,10 @@ Inbox یک فهرست سیستمی است و حذف نمی‌شود. هنگام 
 - تکمیل یک رخداد تکراری، رخداد فعلی را نگه می‌دارد و رخداد آینده را با همان seriesId می‌سازد.
 - تاریخ و ساعت سررسید به شکل local date/time نگهداری شوند؛ زمان ایجاد/به‌روزرسانی و تکمیل به شکل instant ذخیره شوند.
 - تاریخ canonical در ذخیره‌سازی میلادی بماند؛ تبدیل به تقویم شمسی فقط در مرز UI انجام شود. عوض‌کردن زبان نباید روز سررسید را تغییر دهد.
-- زمان یادآور به صورت local date/time ذخیره شود؛ وضعیت مجوز و زمان‌بندی سیستم از داده اصلی کار جدا بماند.
-- تبدیل یادآور به زمان واقعی اعلان با منطقه زمانی جاری دستگاه انجام شود؛ رفتار تغییر منطقه زمانی باید آزموده شود.
+- یادآور از ترکیب `dueDate` و `dueTime` ساخته می‌شود؛ بدون هر دو فیلد فعال نیست.
+- `reminderEnabled` خواستهٔ کاربر را نگه می‌دارد و `reminderScheduled` نتیجهٔ زمان‌بندی Android را؛ این دو وضعیت یکی نیستند.
+- تبدیل زمان یادآور به زمان واقعی با منطقه زمانی جاری دستگاه انجام می‌شود؛ تغییر منطقه زمانی باید آزموده شود.
+- تاریخ ماهانه با تقویم ثبت‌شده در `recurrenceCalendar` و روز اولیه در `recurrenceAnchorDay` جلو می‌رود؛ ماه کوتاه روز را موقتاً clamp می‌کند و رخدادهای بعدی دوباره به روز اصلی برمی‌گردند.
 
 ## شاخص‌های نسخه اول خارج از مدل
 

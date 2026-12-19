@@ -48,4 +48,35 @@
     <string name="previous_month">ماه قبل</string>
     <string name="next_month">ماه بعد</string>
     <string name="select">انتخاب</string>
+    <string name="repeat">تکرار</string>
+    <string name="no_repeat">بدون تکرار</string>
+    <string name="repeat_daily">هر روز</string>
+    <string name="repeat_weekly">هر هفته</string>
+    <string name="repeat_monthly">هر ماه</string>
+    <string name="repeat_requires_date">برای انتخاب الگوی تکرار، ابتدا تاریخ انجام را تعیین کنید</string>
+    <string name="subtasks">زیرکارها</string>
+    <string name="add_subtask">افزودن زیرکار</string>
+    <string name="subtask_title">عنوان زیرکار</string>
+    <string name="subtask_progress">%1$s از %2$s زیرکار</string>
+    <string name="reminder">یادآوری در ساعت انجام</string>
+    <string name="reminder_needs_date_time">برای یادآوری، تاریخ و ساعت انجام را تعیین کنید</string>
+    <string name="reminder_not_scheduled">یادآوری زمان‌بندی نشده</string>
+    <string name="reminder_saved_without_notification_permission">کار ذخیره شد؛ برای زمان‌بندی یادآوری، اجازهٔ اعلان را فعال کنید.</string>
+    <string name="reminder_saved_without_exact_alarm_permission">کار ذخیره شد؛ برای زمان‌بندی یادآوری، اجازهٔ آلارم دقیق را در تنظیمات Android فعال کنید.</string>
+    <string name="reminder_time_has_passed">کار ذخیره شد، اما زمان یادآوری گذشته است.</string>
+    <string name="reminder_schedule_failed">کار ذخیره شد، اما Android نتوانست یادآوری آن را زمان‌بندی کند.</string>
+    <string name="reminder_channel_name">یادآوری‌های تسک‌چین</string>
+    <string name="reminder_default_title">یادآوری کار</string>
+    <string name="reminder_notification_text">زمان انجام این کار است.</string>
+    <string name="edit_list">تغییر نام فهرست</string>
+    <string name="rename">تغییر نام</string>
+    <string name="time_example">۰۹:۳۰</string>
+    <string name="brand_name">TaskChin</string>
+    <string-array name="calendar_weekdays">
+        <item>ش</item><item>ی</item><item>د</item><item>س</item><item>چ</item><item>پ</item><item>ج</item>
+    </string-array>
+    <string-array name="calendar_months">
+        <item>فروردین</item><item>اردیبهشت</item><item>خرداد</item><item>تیر</item><item>مرداد</item><item>شهریور</item>
+        <item>مهر</item><item>آبان</item><item>آذر</item><item>دی</item><item>بهمن</item><item>اسفند</item>
+    </string-array>
 </resources>

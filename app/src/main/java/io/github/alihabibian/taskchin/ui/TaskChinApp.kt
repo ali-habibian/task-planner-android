@@ -1,6 +1,13 @@
 package io.github.alihabibian.taskchin.ui
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.annotation.StringRes
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +41,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Inbox
@@ -58,6 +66,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -65,7 +75,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,6 +85,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -85,13 +100,17 @@ import io.github.alihabibian.taskchin.R
 import io.github.alihabibian.taskchin.data.TaskEntity
 import io.github.alihabibian.taskchin.data.TaskListEntity
 import io.github.alihabibian.taskchin.domain.JalaliDate
+import io.github.alihabibian.taskchin.domain.TaskRecurrence
 import io.github.alihabibian.taskchin.domain.toPersianDigits
+import io.github.alihabibian.taskchin.notification.ReminderScheduler
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private enum class PlannerDestination(@StringRes val label: Int) {
     Today(R.string.today),
@@ -101,11 +120,28 @@ private enum class PlannerDestination(@StringRes val label: Int) {
     Settings(R.string.settings),
 }
 
+private data class TaskEditorDraft(
+    val task: TaskEntity?,
+    val title: String,
+    val notes: String,
+    val listId: String,
+    val dueDate: LocalDate?,
+    val dueTime: LocalTime?,
+    val priority: Int,
+    val recurrence: String?,
+    val reminderEnabled: Boolean,
+    val subtasks: List<TaskSubtaskDraft>,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskChinApp(viewModel: TaskPlannerViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val (language, strings) = rememberAppStrings(state.language)
+    val context = LocalContext.current
+    val reminderScheduler = remember(context) { ReminderScheduler(context) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
     val isPersian = language == "fa"
     val layoutDirection = if (isPersian) LayoutDirection.Rtl else LayoutDirection.Ltr
 
@@ -114,8 +150,165 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
     var editorTask by remember { mutableStateOf<TaskEntity?>(null) }
     var showEditor by rememberSaveable { mutableStateOf(false) }
     var showListDialog by rememberSaveable { mutableStateOf(false) }
+    var listToEdit by remember { mutableStateOf<TaskListEntity?>(null) }
     var taskToDelete by remember { mutableStateOf<TaskEntity?>(null) }
     var listToDelete by remember { mutableStateOf<TaskListEntity?>(null) }
+    var pendingReminderDraft by remember { mutableStateOf<TaskEditorDraft?>(null) }
+
+    fun finishTaskSave(draft: TaskEditorDraft, remindersAllowed: Boolean, messageId: Int? = null) {
+        viewModel.saveTask(
+            existing = draft.task,
+            title = draft.title,
+            notes = draft.notes,
+            listId = draft.listId,
+            dueDate = draft.dueDate,
+            dueTime = draft.dueTime,
+            priority = draft.priority,
+            recurrence = draft.recurrence,
+            reminderEnabled = draft.reminderEnabled && remindersAllowed,
+            subtasks = draft.subtasks,
+        )
+        pendingReminderDraft = null
+        showEditor = false
+        if (messageId != null) {
+            coroutineScope.launch { snackbarHostState.showSnackbar(strings.get(messageId)) }
+        }
+    }
+
+    val exactAlarmPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        pendingReminderDraft?.let { draft ->
+            val allowed = reminderScheduler.canScheduleExactAlarms()
+            finishTaskSave(
+                draft,
+                remindersAllowed = allowed,
+                messageId = if (allowed) null else R.string.reminder_saved_without_exact_alarm_permission,
+            )
+        }
+    }
+
+    val notificationSettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        pendingReminderDraft?.let { draft ->
+            when {
+                !reminderScheduler.hasNotificationPermission() || !reminderScheduler.areNotificationsEnabled() -> {
+                    finishTaskSave(
+                        draft,
+                        remindersAllowed = false,
+                        messageId = R.string.reminder_saved_without_notification_permission,
+                    )
+                }
+                !reminderScheduler.canScheduleExactAlarms() -> {
+                    val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                        .setData(Uri.parse("package:${context.packageName}"))
+                    try {
+                        exactAlarmPermissionLauncher.launch(intent)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        finishTaskSave(
+                            draft,
+                            remindersAllowed = false,
+                            messageId = R.string.reminder_saved_without_exact_alarm_permission,
+                        )
+                    }
+                }
+                else -> finishTaskSave(draft, remindersAllowed = true)
+            }
+        }
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        pendingReminderDraft?.let { draft ->
+            when {
+                !granted -> finishTaskSave(
+                    draft,
+                    remindersAllowed = false,
+                    messageId = R.string.reminder_saved_without_notification_permission,
+                )
+                !reminderScheduler.areNotificationsEnabled() -> {
+                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra("android.provider.extra.APP_PACKAGE", context.packageName)
+                    try {
+                        notificationSettingsLauncher.launch(intent)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        finishTaskSave(
+                            draft,
+                            remindersAllowed = false,
+                            messageId = R.string.reminder_saved_without_notification_permission,
+                        )
+                    }
+                }
+                !reminderScheduler.canScheduleExactAlarms() -> {
+                    val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                        .setData(Uri.parse("package:${context.packageName}"))
+                    try {
+                        exactAlarmPermissionLauncher.launch(intent)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        finishTaskSave(
+                            draft,
+                            remindersAllowed = false,
+                            messageId = R.string.reminder_saved_without_exact_alarm_permission,
+                        )
+                    }
+                }
+                else -> finishTaskSave(draft, remindersAllowed = true)
+            }
+        }
+    }
+
+    fun saveTaskDraft(draft: TaskEditorDraft) {
+        if (!draft.reminderEnabled) {
+            finishTaskSave(draft, remindersAllowed = true)
+            return
+        }
+        val reminderAt = draft.dueDate?.let { date -> draft.dueTime?.let(date::atTime) }
+        if (reminderAt != null &&
+            reminderAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() <= System.currentTimeMillis()
+        ) {
+            finishTaskSave(
+                draft,
+                remindersAllowed = true,
+                messageId = R.string.reminder_time_has_passed,
+            )
+            return
+        }
+        pendingReminderDraft = draft
+        when {
+            Build.VERSION.SDK_INT >= 33 && !reminderScheduler.hasNotificationPermission() -> {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            !reminderScheduler.areNotificationsEnabled() -> {
+                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra("android.provider.extra.APP_PACKAGE", context.packageName)
+                try {
+                    notificationSettingsLauncher.launch(intent)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    finishTaskSave(
+                        draft,
+                        remindersAllowed = false,
+                        messageId = R.string.reminder_saved_without_notification_permission,
+                    )
+                }
+            }
+            !reminderScheduler.canScheduleExactAlarms() -> {
+                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                    .setData(Uri.parse("package:${context.packageName}"))
+                try {
+                    exactAlarmPermissionLauncher.launch(intent)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    finishTaskSave(
+                        draft,
+                        remindersAllowed = false,
+                        messageId = R.string.reminder_saved_without_exact_alarm_permission,
+                    )
+                }
+            }
+            else -> finishTaskSave(draft, remindersAllowed = true)
+        }
+    }
 
     val selectedList = state.lists.firstOrNull { it.id == selectedListId }
     val screenTitle = when {
@@ -127,6 +320,7 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
 
     CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
                     title = { Text(screenTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -139,7 +333,7 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
                     },
                     actions = {
                         if (destination == PlannerDestination.Lists && selectedListId == null) {
-                            IconButton(onClick = { showListDialog = true }) {
+                            IconButton(onClick = { listToEdit = null; showListDialog = true }) {
                                 Icon(Icons.Default.Add, contentDescription = strings.get(R.string.new_list))
                             }
                         }
@@ -201,6 +395,7 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
                             strings = strings,
                             contentPadding = innerPadding,
                             onOpenList = { selectedListId = it.id },
+                            onEdit = { list -> listToEdit = list; showListDialog = true },
                             onDelete = { listToDelete = it },
                         )
                     } else {
@@ -230,23 +425,25 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
     if (showEditor) {
         TaskEditorDialog(
             task = editorTask,
+            subtasks = state.tasks.filter { it.parentId == editorTask?.id },
             lists = state.lists,
             initialListId = selectedListId,
             language = language,
             strings = strings,
             onDismiss = { showEditor = false },
-            onSave = { title, notes, listId, date, time, priority ->
-                viewModel.saveTask(editorTask, title, notes, listId, date, time, priority)
-                showEditor = false
-            },
+            onSave = ::saveTaskDraft,
         )
     }
 
     if (showListDialog) {
-        AddListDialog(
+        ListEditorDialog(
+            existing = listToEdit,
             strings = strings,
             onDismiss = { showListDialog = false },
-            onSave = { name -> viewModel.addList(name); showListDialog = false },
+            onSave = { name ->
+                listToEdit?.let { viewModel.renameList(it, name) } ?: viewModel.addList(name)
+                showListDialog = false
+            },
         )
     }
 
@@ -303,7 +500,7 @@ private fun TaskFeedScreen(
     onDelete: (TaskEntity) -> Unit,
 ) {
     val today = remember { LocalDate.now() }
-    val activeTasks = tasks.filterNot { it.completed }
+    val activeTasks = tasks.filter { it.parentId == null }
     val visible = when (destination) {
         PlannerDestination.Today -> activeTasks.filter { task ->
             task.localDate()?.let { !it.isAfter(today) } == true
@@ -357,21 +554,21 @@ private fun TaskFeedScreen(
             }
             if (overdue.isNotEmpty()) {
                 item(key = "overdue-header") { SectionHeader(strings.get(R.string.backlog)) }
-                items(overdue, key = { it.id }) { task -> TaskRow(task, language, strings, onToggle, onEdit, onDelete) }
+                items(overdue, key = { it.id }) { task -> TaskRow(task, tasks.filter { it.parentId == task.id }, language, strings, onToggle, onEdit, onDelete) }
             }
             if (dueToday.isNotEmpty()) {
                 if (overdue.isNotEmpty()) item(key = "today-header") { SectionHeader(strings.get(R.string.today)) }
-                items(dueToday, key = { it.id }) { task -> TaskRow(task, language, strings, onToggle, onEdit, onDelete) }
+                items(dueToday, key = { it.id }) { task -> TaskRow(task, tasks.filter { it.parentId == task.id }, language, strings, onToggle, onEdit, onDelete) }
             }
         } else if (destination == PlannerDestination.Upcoming || destination == PlannerDestination.Lists) {
             grouped.forEach { (date, tasksForDate) ->
                 item(key = "group-${date ?: "none"}") {
                     SectionHeader(date?.let { formatDate(it, language) } ?: strings.get(R.string.no_due_date))
                 }
-                items(tasksForDate, key = { it.id }) { task -> TaskRow(task, language, strings, onToggle, onEdit, onDelete) }
+                items(tasksForDate, key = { it.id }) { task -> TaskRow(task, tasks.filter { it.parentId == task.id }, language, strings, onToggle, onEdit, onDelete) }
             }
         } else {
-            items(visible, key = { it.id }) { task -> TaskRow(task, language, strings, onToggle, onEdit, onDelete) }
+            items(visible, key = { it.id }) { task -> TaskRow(task, tasks.filter { it.parentId == task.id }, language, strings, onToggle, onEdit, onDelete) }
         }
     }
 }
@@ -390,6 +587,7 @@ private fun SectionHeader(text: String) {
 @Composable
 private fun TaskRow(
     task: TaskEntity,
+    subtasks: List<TaskEntity>,
     language: String,
     strings: AppStrings,
     onToggle: (TaskEntity) -> Unit,
@@ -416,6 +614,15 @@ private fun TaskRow(
                 if (task.notes.isNotBlank()) {
                     Text(task.notes, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                if (subtasks.isNotEmpty()) {
+                    val completeCount = subtasks.count { it.completed }
+                    val countText = String.format(
+                        strings.get(R.string.subtask_progress),
+                        completeCount.toLocalizedDigits(language == "fa"),
+                        subtasks.size.toLocalizedDigits(language == "fa"),
+                    )
+                    Text(countText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
                     task.localDate()?.let { date ->
                         Text(formatDate(date, language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
@@ -429,6 +636,13 @@ private fun TaskRow(
                         else -> strings.get(R.string.normal)
                     }
                     Text(priorityText, style = MaterialTheme.typography.labelSmall, color = priorityColor(task.priority))
+                }
+                if (task.reminderEnabled && !task.completed) {
+                    Text(
+                        strings.get(if (task.reminderScheduled) R.string.reminder else R.string.reminder_not_scheduled),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (task.reminderScheduled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
+                    )
                 }
             }
             IconButton(onClick = { onDelete(task) }) {
@@ -446,6 +660,7 @@ private fun ListsScreen(
     strings: AppStrings,
     contentPadding: PaddingValues,
     onOpenList: (TaskListEntity) -> Unit,
+    onEdit: (TaskListEntity) -> Unit,
     onDelete: (TaskListEntity) -> Unit,
 ) {
     LazyColumn(
@@ -455,7 +670,7 @@ private fun ListsScreen(
     ) {
         items(lists, key = { it.id }) { list ->
             val label = if (list.id == TaskListEntity.INBOX_ID) strings.get(R.string.inbox) else list.name
-            val count = tasks.count { it.listId == list.id && !it.completed }
+            val count = tasks.count { it.listId == list.id && !it.completed && it.parentId == null }
             Card(modifier = Modifier.fillMaxWidth().clickable { onOpenList(list) }) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
@@ -467,6 +682,9 @@ private fun ListsScreen(
                         Text(count.toLocalizedDigits(language == "fa"), style = MaterialTheme.typography.bodySmall)
                     }
                     if (list.id != TaskListEntity.INBOX_ID) {
+                        IconButton(onClick = { onEdit(list) }) {
+                            Icon(Icons.Default.Edit, contentDescription = strings.get(R.string.edit_list))
+                        }
                         IconButton(onClick = { onDelete(list) }) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = strings.get(R.string.delete))
                         }
@@ -506,17 +724,22 @@ private fun SettingsScreen(
             }
         }
         Divider(modifier = Modifier.padding(vertical = 18.dp))
-        Text("TaskChin", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(strings.get(R.string.brand_name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         Text(strings.get(R.string.daily_planner_subtitle), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
-private fun AddListDialog(strings: AppStrings, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
+private fun ListEditorDialog(
+    existing: TaskListEntity?,
+    strings: AppStrings,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(strings.get(R.string.new_list)) },
+        title = { Text(strings.get(if (existing == null) R.string.new_list else R.string.edit_list)) },
         text = {
             OutlinedTextField(
                 value = name,
@@ -526,7 +749,9 @@ private fun AddListDialog(strings: AppStrings, onDismiss: () -> Unit, onSave: (S
             )
         },
         confirmButton = {
-            TextButton(onClick = { if (name.isNotBlank()) onSave(name) }) { Text(strings.get(R.string.save)) }
+            TextButton(onClick = { if (name.isNotBlank()) onSave(name) }) {
+                Text(strings.get(if (existing == null) R.string.save else R.string.rename))
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(strings.get(R.string.cancel)) } },
     )
@@ -535,12 +760,13 @@ private fun AddListDialog(strings: AppStrings, onDismiss: () -> Unit, onSave: (S
 @Composable
 private fun TaskEditorDialog(
     task: TaskEntity?,
+    subtasks: List<TaskEntity>,
     lists: List<TaskListEntity>,
     initialListId: String?,
     language: String,
     strings: AppStrings,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, LocalDate?, LocalTime?, Int) -> Unit,
+    onSave: (TaskEditorDraft) -> Unit,
 ) {
     var title by remember(task?.id) { mutableStateOf(task?.title.orEmpty()) }
     var notes by remember(task?.id) { mutableStateOf(task?.notes.orEmpty()) }
@@ -550,10 +776,20 @@ private fun TaskEditorDialog(
         mutableStateOf(task?.listId ?: initialListId ?: TaskListEntity.INBOX_ID)
     }
     var priority by remember(task?.id) { mutableStateOf(task?.priority ?: TaskEntity.PRIORITY_NORMAL) }
+    var recurrence by remember(task?.id) { mutableStateOf(task?.recurrence) }
+    var reminderEnabled by remember(task?.id) { mutableStateOf(task?.reminderEnabled ?: false) }
+    val subtaskDrafts = remember(task?.id) {
+        mutableStateListOf<TaskSubtaskDraft>().apply {
+            addAll(subtasks.map { TaskSubtaskDraft(it.id, it.title, it.completed) })
+        }
+    }
+    var newSubtaskTitle by remember(task?.id) { mutableStateOf("") }
     var titleError by remember(task?.id) { mutableStateOf(false) }
     var timeError by remember(task?.id) { mutableStateOf(false) }
+    var recurrenceError by remember(task?.id) { mutableStateOf(false) }
     var showCalendar by remember { mutableStateOf(false) }
     var showListMenu by remember { mutableStateOf(false) }
+    var showRecurrenceMenu by remember { mutableStateOf(false) }
     val selectedListName = lists.firstOrNull { it.id == selectedListId }?.let {
         if (it.id == TaskListEntity.INBOX_ID) strings.get(R.string.inbox) else it.name
     } ?: strings.get(R.string.inbox)
@@ -603,16 +839,16 @@ private fun TaskEditorDialog(
                         Text(selectedDate?.let { formatDate(it, language) } ?: strings.get(R.string.due_date), maxLines = 1)
                     }
                     if (selectedDate != null) {
-                        TextButton(onClick = { selectedDate = null; timeText = "" }) {
+                        TextButton(onClick = { selectedDate = null; timeText = ""; reminderEnabled = false }) {
                             Text(strings.get(R.string.clear_date))
                         }
                     }
                 }
                 OutlinedTextField(
                     value = timeText,
-                    onValueChange = { timeText = it; timeError = false },
+                    onValueChange = { timeText = it; timeError = false; if (it.isBlank()) reminderEnabled = false },
                     label = { Text(strings.get(R.string.due_time)) },
-                    placeholder = { Text("09:30") },
+                    placeholder = { Text(strings.get(R.string.time_example)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = timeError,
                     supportingText = if (timeError) ({ Text(strings.get(R.string.invalid_time)) }) else null,
@@ -620,6 +856,56 @@ private fun TaskEditorDialog(
                     enabled = selectedDate != null,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                val parsedReminderTime = normalizeDigits(timeText).trim().let { value ->
+                    if (value.isBlank()) null else runCatching { LocalTime.parse(value) }.getOrNull()
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = reminderEnabled,
+                        onCheckedChange = { reminderEnabled = it },
+                        enabled = selectedDate != null && parsedReminderTime != null,
+                    )
+                    Column(modifier = Modifier.padding(start = 4.dp)) {
+                        Text(strings.get(R.string.reminder))
+                        if (selectedDate == null || parsedReminderTime == null) {
+                            Text(strings.get(R.string.reminder_needs_date_time), style = MaterialTheme.typography.bodySmall)
+                        } else if (task?.reminderEnabled == true && !task.reminderScheduled) {
+                            Text(
+                                strings.get(R.string.reminder_not_scheduled),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+                Text(strings.get(R.string.repeat), style = MaterialTheme.typography.labelLarge)
+                val recurrenceOptions = listOf(
+                    null to R.string.no_repeat,
+                    TaskRecurrence.DAILY.storageKey to R.string.repeat_daily,
+                    TaskRecurrence.WEEKLY.storageKey to R.string.repeat_weekly,
+                    TaskRecurrence.MONTHLY.storageKey to R.string.repeat_monthly,
+                )
+                val recurrenceLabel = recurrenceOptions.firstOrNull { it.first == recurrence }?.second ?: R.string.no_repeat
+                Box {
+                    OutlinedButton(onClick = { showRecurrenceMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(strings.get(recurrenceLabel), modifier = Modifier.weight(1f))
+                    }
+                    DropdownMenu(expanded = showRecurrenceMenu, onDismissRequest = { showRecurrenceMenu = false }) {
+                        recurrenceOptions.forEach { (value, label) ->
+                            DropdownMenuItem(
+                                text = { Text(strings.get(label)) },
+                                onClick = {
+                                    recurrence = value
+                                    recurrenceError = false
+                                    showRecurrenceMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
+                if (recurrenceError) {
+                    Text(strings.get(R.string.repeat_requires_date), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
                 Text(strings.get(R.string.priority), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
@@ -634,6 +920,44 @@ private fun TaskEditorDialog(
                         )
                     }
                 }
+                Text(strings.get(R.string.subtasks), style = MaterialTheme.typography.labelLarge)
+                subtaskDrafts.forEachIndexed { index, subtask ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = subtask.completed,
+                            onCheckedChange = { checked ->
+                                subtaskDrafts[index] = subtask.copy(completed = checked)
+                            },
+                        )
+                        OutlinedTextField(
+                            value = subtask.title,
+                            onValueChange = { value -> subtaskDrafts[index] = subtask.copy(title = value) },
+                            label = { Text(strings.get(R.string.subtask_title)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = { subtaskDrafts.removeAt(index) }) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = strings.get(R.string.delete))
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = newSubtaskTitle,
+                    onValueChange = { newSubtaskTitle = it },
+                    label = { Text(strings.get(R.string.add_subtask)) },
+                    singleLine = true,
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            if (newSubtaskTitle.isNotBlank()) {
+                                subtaskDrafts += TaskSubtaskDraft(title = newSubtaskTitle.trim())
+                                newSubtaskTitle = ""
+                            }
+                        }) {
+                            Icon(Icons.Default.Add, contentDescription = strings.get(R.string.add_subtask))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         },
         confirmButton = {
@@ -648,7 +972,27 @@ private fun TaskEditorDialog(
                     timeError = true
                     return@TextButton
                 }
-                onSave(title, notes, selectedListId, selectedDate, parsedTime, priority)
+                if (recurrence != null && selectedDate == null) {
+                    recurrenceError = true
+                    return@TextButton
+                }
+                val finalSubtasks = subtaskDrafts.toList() + listOfNotNull(
+                    newSubtaskTitle.trim().takeIf { it.isNotEmpty() }?.let { TaskSubtaskDraft(title = it) },
+                )
+                onSave(
+                    TaskEditorDraft(
+                        task = task,
+                        title = title,
+                        notes = notes,
+                        listId = selectedListId,
+                        dueDate = selectedDate,
+                        dueTime = parsedTime,
+                        priority = priority,
+                        recurrence = recurrence,
+                        reminderEnabled = reminderEnabled && selectedDate != null && parsedTime != null,
+                        subtasks = finalSubtasks,
+                    ),
+                )
             }) { Text(strings.get(R.string.save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(strings.get(R.string.cancel)) } },
@@ -689,19 +1033,25 @@ private fun CalendarPickerDialog(
     else LocalDate.of(month.year, month.month, 1)
     val offset = if (isPersian) (firstDay.dayOfWeek.value + 1) % 7 else firstDay.dayOfWeek.value - 1
     val monthName = if (isPersian) {
-        PERSIAN_MONTHS[month.month - 1]
+        strings.getArray(R.array.calendar_months)[month.month - 1]
     } else {
         java.time.Month.of(month.month).getDisplayName(TextStyle.FULL, Locale.US)
     }
-    val weekdays = if (isPersian) PERSIAN_WEEKDAYS else ENGLISH_WEEKDAYS
+    val weekdays = strings.getArray(R.array.calendar_weekdays)
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { month = moveMonth(month, -1, isPersian) }) { Text("‹") }
+                TextButton(
+                    onClick = { month = moveMonth(month, -1, isPersian) },
+                    modifier = Modifier.semantics { contentDescription = strings.get(R.string.previous_month) },
+                ) { Text(if (isPersian) "›" else "‹") }
                 Text("$monthName ${month.year.toLocalizedDigits(isPersian)}", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = { month = moveMonth(month, 1, isPersian) }) { Text("›") }
+                TextButton(
+                    onClick = { month = moveMonth(month, 1, isPersian) },
+                    modifier = Modifier.semantics { contentDescription = strings.get(R.string.next_month) },
+                ) { Text(if (isPersian) "‹" else "›") }
             }
         },
         text = {
@@ -796,10 +1146,3 @@ private fun priorityColor(priority: Int): Color = when (priority) {
     TaskEntity.PRIORITY_LOW -> Color(0xFF52615E)
     else -> Color(0xFF675E47)
 }
-
-private val PERSIAN_MONTHS = listOf(
-    "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
-    "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
-)
-private val PERSIAN_WEEKDAYS = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
-private val ENGLISH_WEEKDAYS = listOf("M", "T", "W", "T", "F", "S", "S")

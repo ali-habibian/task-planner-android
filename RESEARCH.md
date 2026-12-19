@@ -42,6 +42,25 @@
 - [Android — Support different languages and cultures](https://developer.android.com/training/basics/supporting-devices/languages)
 - [Android — Application manifest: supportsRtl and localeConfig](https://developer.android.com/guide/topics/manifest/application-element)
 
+## بررسی فنی یادآور و سازگاری ساخت
+
+پیش از پیاده‌سازی یادآور، مستندات رسمی Android برای آلارم دقیق، permissionها و اعلان‌ها بررسی شدند:
+
+- `AlarmManager.setExactAndAllowWhileIdle` برای زمان‌بندی دقیق انتخاب شد.
+- Android 12 به بعد برای برنامه‌های هدف‌گیرندهٔ SDK 31 یا بالاتر، `SCHEDULE_EXACT_ALARM` و بررسی `canScheduleExactAlarms()` را لازم می‌داند. دسترسی با `ACTION_REQUEST_SCHEDULE_EXACT_ALARM` از تنظیمات Android درخواست می‌شود.
+- Android 13 به بعد اجازهٔ runtime جداگانهٔ `POST_NOTIFICATIONS` می‌خواهد.
+- پس از اعطای دسترسی آلارم دقیق، broadcast رسمی `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` امکان باززمان‌بندی را می‌دهد. هنگام راه‌اندازی گوشی نیز آلارم‌ها دوباره تنظیم می‌شوند. لغو دسترسی آلارم‌های دقیق را پاک می‌کند؛ بنابراین وضعیت هنگام بازشدن اپ دوباره بررسی می‌شود.
+- `USE_EXACT_ALARM` انتخاب نشد؛ این اپ از کاربر دسترسی ویژهٔ `SCHEDULE_EXACT_ALARM` را هنگام فعال‌کردن یادآور می‌گیرد.
+
+در CI، Compose BOM نسخهٔ `2026.12.00` به‌علت نیاز AARها به `compileSdk 37` و Android Gradle Plugin 9.1 با `compileSdk 36` و AGP 8.13.2 سازگار نبود. نسخهٔ پشته به Compose BOM `2026.06.01`، Activity Compose `1.12.4` و Lifecycle `2.10.0` تغییر کرد؛ metadata کتابخانه‌ها با SDK 36/AGP 8.13.2 سازگار است و build CI نتیجهٔ نهایی را تأیید می‌کند.
+
+منابع رسمی:
+
+- [Schedule alarms](https://developer.android.com/develop/background-work/services/alarms/schedule)
+- [Android 14: Schedule exact alarms](https://developer.android.com/about/versions/14/changes/schedule-exact-alarms)
+- [Notification runtime permission](https://developer.android.com/develop/ui/views/notifications/notification-permission)
+- [AlarmManager reference: exact-alarm permission state broadcast](https://developer.android.com/reference/android/app/AlarmManager#ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED)
+
 ## تصمیم‌های پیشنهادی بر پایه تحقیق
 
 - **MVP:** ثبت و ویرایش کار، فهرست‌ها، امروز/پیش‌رو، تاریخ/ساعت، اولویت، زیرکار، یادآور محلی، تکرار ساده، ذخیره محلی، انگلیسی و فارسی.
