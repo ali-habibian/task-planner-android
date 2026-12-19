@@ -50,6 +50,11 @@
     <string name="delete_list_title">این فهرست حذف شود؟</string>
     <string name="delete_list_body">کارهای آن به ورودی منتقل می‌شوند.</string>
     <string name="daily_planner_subtitle">تسک‌هایتان را بچینید و روزتان را برنامه‌ریزی کنید.</string>
+    <string name="today_summary">نمایی کلی از برنامهٔ امروز</string>
+    <string name="today_progress">%1$s از %2$s انجام شده</string>
+    <string name="today_no_tasks_planned">برای شروع، یک کار کوچک اضافه کنید.</string>
+    <string name="active_tasks">کارهای باز: %1$s</string>
+    <string name="more_options">گزینه‌های بیشتر</string>
     <string name="close">بستن</string>
     <string name="previous_month">ماه قبل</string>
     <string name="next_month">ماه بعد</string>

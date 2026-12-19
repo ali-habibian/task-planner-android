@@ -50,6 +50,11 @@
     <string name="delete_list_title">Delete this list?</string>
     <string name="delete_list_body">Its tasks will be moved to Inbox.</string>
     <string name="daily_planner_subtitle">Arrange tasks and plan your day.</string>
+    <string name="today_summary">Your plan at a glance</string>
+    <string name="today_progress">%1$s / %2$s complete</string>
+    <string name="today_no_tasks_planned">Start with one small task.</string>
+    <string name="active_tasks">Open tasks: %1$s</string>
+    <string name="more_options">More options</string>
     <string name="close">Close</string>
     <string name="previous_month">Previous month</string>
     <string name="next_month">Next month</string>

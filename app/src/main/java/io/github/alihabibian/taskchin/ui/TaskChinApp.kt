@@ -46,19 +46,21 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +75,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -84,8 +87,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -331,6 +336,8 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
 
     CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
@@ -370,11 +377,18 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
                             }
                         }
                     },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    ),
                 )
             },
             bottomBar = {
                 if (!isSearching) {
-                    NavigationBar {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 3.dp,
+                    ) {
                         PlannerDestination.entries.forEach { item ->
                             NavigationBarItem(
                                 selected = destination == item,
@@ -396,12 +410,14 @@ fun TaskChinApp(viewModel: TaskPlannerViewModel) {
             },
             floatingActionButton = {
                 if (showAddButton) {
-                    FloatingActionButton(onClick = {
-                        editorTask = null
-                        showEditor = true
-                    }) {
-                        Icon(Icons.Default.Add, contentDescription = strings.get(R.string.add_task))
-                    }
+                    ExtendedFloatingActionButton(
+                        onClick = {
+                            editorTask = null
+                            showEditor = true
+                        },
+                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        text = { Text(strings.get(R.string.add_task)) },
+                    )
                 }
             },
         ) { innerPadding ->
@@ -587,6 +603,7 @@ private fun SearchResultsScreen(
                 }
             },
             singleLine = true,
+            shape = RoundedCornerShape(16.dp),
         )
 
         when {
@@ -597,7 +614,7 @@ private fun SearchResultsScreen(
                 Text(
                     strings.get(R.string.search_hint),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -608,7 +625,7 @@ private fun SearchResultsScreen(
                 Text(
                     strings.get(R.string.no_search_results),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -628,7 +645,10 @@ private fun SearchResultsScreen(
                         }
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable { onOpenList(list) },
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.58f)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
@@ -640,7 +660,14 @@ private fun SearchResultsScreen(
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
                                 Text(name, modifier = Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
-                                Text(count.toLocalizedDigits(language == "fa"), style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    String.format(
+                                        strings.get(R.string.active_tasks),
+                                        count.toLocalizedDigits(language == "fa"),
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
@@ -707,12 +734,12 @@ private fun TaskFeedScreen(
         PlannerDestination.Settings -> ""
     }
 
-    if (visible.isEmpty()) {
+    if (visible.isEmpty() && destination != PlannerDestination.Today) {
         Box(
-            modifier = Modifier.fillMaxSize().padding(contentPadding).padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(emptyText, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.secondary)
+            EmptyState(message = emptyText)
         }
         return
     }
@@ -727,48 +754,193 @@ private fun TaskFeedScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(contentPadding),
-        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (destination == PlannerDestination.Today) {
-            item(key = "today-date") {
-                Text(
-                    formatDate(today, language),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(vertical = 8.dp),
+            item(key = "today-overview") {
+                TodayOverviewCard(
+                    date = formatDate(today, language),
+                    completed = dueToday.count { it.completed },
+                    total = dueToday.size,
+                    language = language,
+                    strings = strings,
                 )
             }
             if (overdue.isNotEmpty()) {
-                item(key = "overdue-header") { SectionHeader(strings.get(R.string.backlog)) }
-                items(overdue, key = { it.id }) { task -> TaskRow(task, tasks.filter { it.parentId == task.id }, language, strings, onToggle, onEdit, onDelete) }
+                item(key = "overdue-header") {
+                    SectionHeader(strings.get(R.string.backlog))
+                }
+                items(overdue, key = { it.id }) {
+                    TaskRow(it, tasks.filter { child -> child.parentId == it.id }, language, strings, onToggle, onEdit, onDelete)
+                }
             }
             if (dueToday.isNotEmpty()) {
-                if (overdue.isNotEmpty()) item(key = "today-header") { SectionHeader(strings.get(R.string.today)) }
-                items(dueToday, key = { it.id }) { task -> TaskRow(task, tasks.filter { it.parentId == task.id }, language, strings, onToggle, onEdit, onDelete) }
+                item(key = "today-header") {
+                    SectionHeader(strings.get(R.string.today))
+                }
+                items(dueToday, key = { it.id }) {
+                    TaskRow(it, tasks.filter { child -> child.parentId == it.id }, language, strings, onToggle, onEdit, onDelete)
+                }
+            } else if (overdue.isEmpty()) {
+                item(key = "today-empty") {
+                    EmptyState(message = emptyText)
+                }
             }
         } else if (destination == PlannerDestination.Upcoming || destination == PlannerDestination.Lists) {
             grouped.forEach { (date, tasksForDate) ->
                 item(key = "group-${date ?: "none"}") {
                     SectionHeader(date?.let { formatDate(it, language) } ?: strings.get(R.string.no_due_date))
                 }
-                items(tasksForDate, key = { it.id }) { task -> TaskRow(task, tasks.filter { it.parentId == task.id }, language, strings, onToggle, onEdit, onDelete) }
+                items(tasksForDate, key = { it.id }) {
+                    TaskRow(it, tasks.filter { child -> child.parentId == it.id }, language, strings, onToggle, onEdit, onDelete)
+                }
             }
         } else {
-            items(visible, key = { it.id }) { task -> TaskRow(task, tasks.filter { it.parentId == task.id }, language, strings, onToggle, onEdit, onDelete) }
+            items(visible, key = { it.id }) {
+                TaskRow(it, tasks.filter { child -> child.parentId == it.id }, language, strings, onToggle, onEdit, onDelete)
+            }
         }
     }
 }
 
 @Composable
+private fun TodayOverviewCard(
+    date: String,
+    completed: Int,
+    total: Int,
+    language: String,
+    strings: AppStrings,
+) {
+    val colors = MaterialTheme.colorScheme
+    val progress = if (total == 0) 0f else completed.toFloat() / total
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.primaryContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.horizontalGradient(listOf(colors.primaryContainer, colors.secondaryContainer)))
+                .padding(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        strings.get(R.string.today_summary),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.onPrimaryContainer.copy(alpha = 0.78f),
+                    )
+                    Text(
+                        date,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onPrimaryContainer,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(colors.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Today,
+                        contentDescription = null,
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(25.dp),
+                    )
+                }
+            }
+            Text(
+                text = if (total == 0) {
+                    strings.get(R.string.today_no_tasks_planned)
+                } else {
+                    String.format(
+                        strings.get(R.string.today_progress),
+                        completed.toLocalizedDigits(language == "fa"),
+                        total.toLocalizedDigits(language == "fa"),
+                    )
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onPrimaryContainer,
+                modifier = Modifier.padding(top = 18.dp, bottom = 10.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(CircleShape)
+                    .background(colors.onPrimaryContainer.copy(alpha = 0.12f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress.coerceIn(0f, 1f))
+                        .height(7.dp)
+                        .clip(CircleShape)
+                        .background(colors.primary),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyState(message: String) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(60.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Default.Checklist,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Text(
+            message,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
+}
+
+@Composable
 private fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
-    )
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .height(20.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
 }
 
 @Composable
@@ -782,28 +954,48 @@ private fun TaskRow(
     onDelete: (TaskEntity) -> Unit,
     listName: String? = null,
 ) {
+    var menuExpanded by remember(task.id) { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val priorityText = when (task.priority) {
+        TaskEntity.PRIORITY_LOW -> strings.get(R.string.low)
+        TaskEntity.PRIORITY_HIGH -> strings.get(R.string.high)
+        else -> strings.get(R.string.normal)
+    }
+    val metadata = buildList {
+        task.localDate()?.let { add(formatDate(it, language)) }
+        task.localTime()?.let { add(formatTime(it, language)) }
+    }
+
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { onEdit(task) },
-        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().clickable { onEdit(task) },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.58f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, end = 4.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 7.dp, top = 10.dp, end = 5.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(checked = task.completed, onCheckedChange = { onToggle(task) })
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            Column(
+                modifier = Modifier.weight(1f).padding(start = 8.dp, end = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
                 Text(
                     text = task.title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = if (task.completed) colors.onSurfaceVariant else colors.onSurface,
                     textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!listName.isNullOrBlank()) {
-                    Text(listName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Text(listName, style = MaterialTheme.typography.labelSmall, color = colors.primary)
                 }
                 if (task.notes.isNotBlank()) {
-                    Text(task.notes, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(task.notes, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (subtasks.isNotEmpty()) {
                     val completeCount = subtasks.count { it.completed }
@@ -812,32 +1004,61 @@ private fun TaskRow(
                         completeCount.toLocalizedDigits(language == "fa"),
                         subtasks.size.toLocalizedDigits(language == "fa"),
                     )
-                    Text(countText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Text(countText, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    task.localDate()?.let { date ->
-                        Text(formatDate(date, language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                if (metadata.isNotEmpty() || task.priority != TaskEntity.PRIORITY_NORMAL) {
+                    Row(
+                        modifier = Modifier.padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (metadata.isNotEmpty()) {
+                            Text(
+                                metadata.joinToString(" · "),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                        if (task.priority != TaskEntity.PRIORITY_NORMAL) {
+                            val badgeColor = priorityColor(task.priority)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(badgeColor.copy(alpha = 0.12f))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    priorityText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = badgeColor,
+                                )
+                            }
+                        }
                     }
-                    task.localTime()?.let { time ->
-                        Text(formatTime(time, language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                    }
-                    val priorityText = when (task.priority) {
-                        TaskEntity.PRIORITY_LOW -> strings.get(R.string.low)
-                        TaskEntity.PRIORITY_HIGH -> strings.get(R.string.high)
-                        else -> strings.get(R.string.normal)
-                    }
-                    Text(priorityText, style = MaterialTheme.typography.labelSmall, color = priorityColor(task.priority))
                 }
                 if (task.reminderEnabled && !task.completed) {
                     Text(
                         strings.get(if (task.reminderScheduled) R.string.reminder else R.string.reminder_not_scheduled),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (task.reminderScheduled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
+                        color = if (task.reminderScheduled) colors.secondary else colors.error,
                     )
                 }
             }
-            IconButton(onClick = { onDelete(task) }) {
-                Icon(Icons.Default.DeleteOutline, contentDescription = strings.get(R.string.delete))
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = strings.get(R.string.more_options), tint = colors.onSurfaceVariant)
+                }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text(strings.get(R.string.edit_task)) },
+                        onClick = { menuExpanded = false; onEdit(task) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(strings.get(R.string.delete)) },
+                        onClick = { menuExpanded = false; onDelete(task) },
+                    )
+                }
             }
         }
     }
@@ -856,35 +1077,72 @@ private fun ListsScreen(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(contentPadding),
-        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(lists, key = { it.id }) { list ->
+            var menuExpanded by remember(list.id) { mutableStateOf(false) }
             val label = if (list.id == TaskListEntity.INBOX_ID) strings.get(R.string.inbox) else list.name
             val count = tasks.count { it.listId == list.id && !it.completed && it.parentId == null }
-            Card(modifier = Modifier.fillMaxWidth().clickable { onOpenList(list) }) {
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { onOpenList(list) },
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.58f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 14.dp, end = 8.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
                     Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text(label, style = MaterialTheme.typography.titleMedium)
-                        Text(count.toLocalizedDigits(language == "fa"), style = MaterialTheme.typography.bodySmall)
+                        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            String.format(
+                                strings.get(R.string.active_tasks),
+                                count.toLocalizedDigits(language == "fa"),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     if (list.id != TaskListEntity.INBOX_ID) {
-                        IconButton(onClick = { onEdit(list) }) {
-                            Icon(Icons.Default.Edit, contentDescription = strings.get(R.string.edit_list))
-                        }
-                        IconButton(onClick = { onDelete(list) }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = strings.get(R.string.delete))
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    Icons.Default.MoreVert,
+                                    contentDescription = strings.get(R.string.more_options),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(strings.get(R.string.edit_list)) },
+                                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                    onClick = { menuExpanded = false; onEdit(list) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(strings.get(R.string.delete)) },
+                                    leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null) },
+                                    onClick = { menuExpanded = false; onDelete(list) },
+                                )
+                            }
                         }
                     }
                 }
             }
         }
         if (lists.isEmpty()) {
-            item { Text(strings.get(R.string.no_lists), modifier = Modifier.padding(24.dp)) }
+            item { EmptyState(message = strings.get(R.string.no_lists)) }
         }
     }
 }
@@ -897,26 +1155,64 @@ private fun SettingsScreen(
     onLanguageSelected: (String) -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()).padding(20.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 24.dp),
     ) {
-        Text(strings.get(R.string.choose_language), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        listOf(
-            "system" to strings.get(R.string.system),
-            "fa" to strings.get(R.string.persian),
-            "en" to strings.get(R.string.english),
-        ).forEach { (value, label) ->
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable { onLanguageSelected(value) }.padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = languagePreference == value, onClick = { onLanguageSelected(value) })
-                Text(label, modifier = Modifier.padding(start = 8.dp))
+        Text(
+            strings.get(R.string.choose_language),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(16.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.58f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                listOf(
+                    "system" to strings.get(R.string.system),
+                    "fa" to strings.get(R.string.persian),
+                    "en" to strings.get(R.string.english),
+                ).forEachIndexed { index, (value, label) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { onLanguageSelected(value) }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = languagePreference == value, onClick = { onLanguageSelected(value) })
+                        Text(
+                            label,
+                            modifier = Modifier.padding(start = 8.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    if (index < 2) Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                }
             }
         }
-        Divider(modifier = Modifier.padding(vertical = 18.dp))
-        Text(strings.get(R.string.brand_name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        Text(strings.get(R.string.daily_planner_subtitle), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(20.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text(strings.get(R.string.brand_name), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    strings.get(R.string.daily_planner_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
     }
 }
 
@@ -930,17 +1226,26 @@ private fun ListEditorDialog(
     var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(strings.get(if (existing == null) R.string.new_list else R.string.edit_list)) },
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Text(
+                strings.get(if (existing == null) R.string.new_list else R.string.edit_list),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 label = { Text(strings.get(R.string.list_name)) },
                 singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
         },
         confirmButton = {
-            TextButton(onClick = { if (name.isNotBlank()) onSave(name) }) {
+            Button(onClick = { if (name.isNotBlank()) onSave(name) }) {
                 Text(strings.get(if (existing == null) R.string.save else R.string.rename))
             }
         },
@@ -987,7 +1292,14 @@ private fun TaskEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(strings.get(if (task == null) R.string.add_task else R.string.edit_task)) },
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Text(
+                strings.get(if (task == null) R.string.add_task else R.string.edit_task),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -1000,6 +1312,7 @@ private fun TaskEditorDialog(
                     isError = titleError,
                     supportingText = if (titleError) ({ Text(strings.get(R.string.task_title_required)) }) else null,
                     singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -1008,10 +1321,15 @@ private fun TaskEditorDialog(
                     label = { Text(strings.get(R.string.task_notes)) },
                     minLines = 2,
                     maxLines = 3,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Box {
-                    OutlinedButton(onClick = { showListMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { showListMenu = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
                         Text(selectedListName, modifier = Modifier.weight(1f))
                     }
                     DropdownMenu(expanded = showListMenu, onDismissRequest = { showListMenu = false }) {
@@ -1024,7 +1342,11 @@ private fun TaskEditorDialog(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { showCalendar = true }, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(
+                        onClick = { showCalendar = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
                         Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(selectedDate?.let { formatDate(it, language) } ?: strings.get(R.string.due_date), maxLines = 1)
@@ -1045,6 +1367,7 @@ private fun TaskEditorDialog(
                     supportingText = if (timeError) ({ Text(strings.get(R.string.invalid_time)) }) else null,
                     singleLine = true,
                     enabled = selectedDate != null,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 val parsedReminderTime = normalizeDigits(timeText).trim().let { value ->
@@ -1078,7 +1401,11 @@ private fun TaskEditorDialog(
                 )
                 val recurrenceLabel = recurrenceOptions.firstOrNull { it.first == recurrence }?.second ?: R.string.no_repeat
                 Box {
-                    OutlinedButton(onClick = { showRecurrenceMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { showRecurrenceMenu = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
                         Text(strings.get(recurrenceLabel), modifier = Modifier.weight(1f))
                     }
                     DropdownMenu(expanded = showRecurrenceMenu, onDismissRequest = { showRecurrenceMenu = false }) {
@@ -1125,6 +1452,7 @@ private fun TaskEditorDialog(
                             onValueChange = { value -> subtaskDrafts[index] = subtask.copy(title = value) },
                             label = { Text(strings.get(R.string.subtask_title)) },
                             singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.weight(1f),
                         )
                         IconButton(onClick = { subtaskDrafts.removeAt(index) }) {
@@ -1147,25 +1475,26 @@ private fun TaskEditorDialog(
                             Icon(Icons.Default.Add, contentDescription = strings.get(R.string.add_subtask))
                         }
                     },
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            Button(onClick = {
                 if (title.isBlank()) {
                     titleError = true
-                    return@TextButton
+                    return@Button
                 }
                 val normalizedTime = normalizeDigits(timeText).trim()
                 val parsedTime = if (normalizedTime.isBlank()) null else runCatching { LocalTime.parse(normalizedTime) }.getOrNull()
                 if (normalizedTime.isNotBlank() && parsedTime == null) {
                     timeError = true
-                    return@TextButton
+                    return@Button
                 }
                 if (recurrence != null && selectedDate == null) {
                     recurrenceError = true
-                    return@TextButton
+                    return@Button
                 }
                 val finalSubtasks = subtaskDrafts.toList() + listOfNotNull(
                     newSubtaskTitle.trim().takeIf { it.isNotEmpty() }?.let { TaskSubtaskDraft(title = it) },
