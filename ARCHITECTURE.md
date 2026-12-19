@@ -11,7 +11,13 @@
 - **تنظیمات کاربر:** DataStore برای زبان و گزینه‌های ساده
 - **آزمون:** تست واحد برای منطق و تست UI/دستگاهی برای جریان‌های اصلی
 
-نسخه دقیق JDK، Android Gradle Plugin، Kotlin و SDK هنگام ساخت scaffold با هم سازگار و ثابت می‌شوند؛ نسخه‌های آزمایشی و وابستگی‌های متغیر در بیلد استفاده نشوند.
+نسخه‌های scaffold پین شده‌اند: Gradle 8.13، Android Gradle Plugin 8.13.2، Kotlin و Compose compiler plugin نسخه 2.2.20، KSP نسخه 2.2.20-2.0.4، Compose BOM نسخه 2026.12.00، Room نسخه 2.8.5 و DataStore نسخه 1.3.0. CI از JDK 17 استفاده می‌کند.
+
+- **شناسه برنامه:** `io.github.alihabibian.taskchin`
+- **سطوح SDK:** حداقل 26؛ کامپایل و هدف 36.
+- [Android Gradle Plugin 8.13 release notes](https://developer.android.com/build/releases/agp-8-13-0-release-notes)
+- [Compose setup and dependencies](https://developer.android.com/develop/ui/compose/setup-compose-dependencies-and-compiler)
+- [Room persistence library](https://developer.android.com/training/data-storage/room)
 
 ## مرزهای معماری نسخه اول
 
@@ -55,7 +61,7 @@ Workflow پیشنهادی GitHub:
 
 - نسخه اول نیازی به حساب یا ارسال اطلاعات شخصی ندارد.
 - در صورت انتخاب Room، تغییر ساختار داده‌ها باید migration مشخص داشته باشد.
-- پشتیبان‌گیری و خروجی گرفتن در محدوده نسخه اول نیست؛ پیش از انتشار گسترده باید درباره بازیابی داده تصمیم گرفته شود.
+- پشتیبان‌گیری خودکار سیستم Android و خروجی گرفتن در نسخه اول غیرفعال است؛ داده با حذف برنامه از بین می‌رود.
 
 ## منابع
 
