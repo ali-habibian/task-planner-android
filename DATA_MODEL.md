@@ -11,14 +11,14 @@
 | notes | متن nullable | توضیح اختیاری |
 | listId | UUID | فهرست کار؛ مقدار پیش‌فرض Inbox |
 | parentTaskId | UUID nullable | برای زیرکار؛ فقط یک سطح در نسخه اول |
-| dueDate | LocalDate nullable | روز محلی انجام |
+| dueDate | LocalDate nullable | روز انجام به صورت تاریخ میلادی canonical؛ رابط فارسی آن را شمسی نمایش می‌دهد |
 | dueTime | LocalTime nullable | ساعت محلی اختیاری |
 | priority | enum | low، normal، high |
 | isCompleted | boolean | وضعیت انجام |
 | completedAt | Instant nullable | زمان تکمیل برای تاریخچه ساده |
 | recurrence | enum/record nullable | none، daily، weekly یا monthly با پارامتر لازم |
 | seriesId | UUID nullable | پیوند رخدادهای یک کار تکرارشونده |
-| reminder | Reminder nullable | زمان/قاعده یادآور محلی |
+| reminderAt | LocalDateTime nullable | زمان محلی یادآور؛ با منطقه زمانی جاری به زمان واقعی زمان‌بندی تبدیل می‌شود |
 | createdAt | Instant | زمان ایجاد |
 | updatedAt | Instant | زمان آخرین تغییر |
 
@@ -39,8 +39,8 @@ Inbox یک فهرست سیستمی است و حذف نمی‌شود. هنگام 
 |---|---|---|
 | appLanguage | en/fa/system | زبان انتخاب‌شده |
 | firstDayOfWeek | enum nullable | در صورت نیاز به تقویم؛ مقدار پیش‌فرض بر اساس locale |
-| dateCalendar | enum | gregorian/jalali؛ پیش از توسعه باید تصمیم‌گیری شود |
-| numberStyle | enum | locale-default/latin/persian؛ تصمیم باز |
+| displayCalendar | derived | از appLanguage مشتق می‌شود: fa=jalali، en=gregorian |
+| numberStyle | derived | از appLanguage مشتق می‌شود: fa=persian، en=latin |
 
 تنظیم زبان ممکن است با سیستم Android همگام شود؛ جزئیات پیاده‌سازی در [LOCALIZATION.md](LOCALIZATION.md) آمده است.
 
@@ -52,6 +52,8 @@ Inbox یک فهرست سیستمی است و حذف نمی‌شود. هنگام 
 - زیرکار نمی‌تواند خودش زیرکار دیگری داشته باشد.
 - تکمیل یک رخداد تکراری، رخداد فعلی را نگه می‌دارد و رخداد آینده را با همان seriesId می‌سازد.
 - تاریخ و ساعت سررسید به شکل local date/time نگهداری شوند؛ زمان ایجاد/به‌روزرسانی و تکمیل به شکل instant ذخیره شوند.
+- تاریخ canonical در ذخیره‌سازی میلادی بماند؛ تبدیل به تقویم شمسی فقط در مرز UI انجام شود. عوض‌کردن زبان نباید روز سررسید را تغییر دهد.
+- زمان یادآور به صورت local date/time ذخیره شود؛ وضعیت مجوز و زمان‌بندی سیستم از داده اصلی کار جدا بماند.
 - تبدیل یادآور به زمان واقعی اعلان با منطقه زمانی جاری دستگاه انجام شود؛ رفتار تغییر منطقه زمانی باید آزموده شود.
 
 ## شاخص‌های نسخه اول خارج از مدل
