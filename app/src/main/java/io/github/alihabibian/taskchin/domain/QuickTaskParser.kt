@@ -36,14 +36,14 @@ object QuickTaskParser {
         RegexOption.IGNORE_CASE,
     )
     private val englishExplicitTimePattern = Regex(
-        "$WORD_STARTat\\s+(\\d{1,2})(?::(\\d{2}))?$WORD_END",
+        "${WORD_START}at\\s+(\\d{1,2})(?::(\\d{2}))?$WORD_END",
         RegexOption.IGNORE_CASE,
     )
     private val persianPeriodTimePattern = Regex(
         "$WORD_START(?:ساعت[\\s\\u200c]*)?(\\d{1,2})(?::(\\d{2}))?[\\s\\u200c]*(صبح|ظهر|عصر|شب)$WORD_END",
     )
     private val persianExplicitTimePattern = Regex(
-        "$WORD_STARTساعت[\\s\\u200c]*(\\d{1,2})(?::(\\d{2}))?$WORD_END",
+        "${WORD_START}ساعت[\\s\\u200c]*(\\d{1,2})(?::(\\d{2}))?$WORD_END",
     )
 
     private data class DateCandidate(
